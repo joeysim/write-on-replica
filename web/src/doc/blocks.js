@@ -7,19 +7,22 @@
 // inside a paragraph.
 
 import { tidyGroup, setVariantText } from './model.js';
-import { fixArticle } from './text.js';
+import { fixArticle, wordAt } from './text.js';
 
 // --- runs ---------------------------------------------------------------------------------
 
 export const textOf = (block) => block.runs.map((run) => run.text).join('');
 export const lengthOf = (block) => block.runs.reduce((n, run) => n + run.text.length, 0);
 
-const sameMarks = (a, b) => a.vid === b.vid && Boolean(a.ghost) === Boolean(b.ghost);
+// The marks a run can carry besides its group: each is either true or absent.
+const FLAGS = ['ghost', 'bold', 'italic'];
+
+const sameMarks = (a, b) => a.vid === b.vid && FLAGS.every((flag) => Boolean(a[flag]) === Boolean(b[flag]));
 
 function run(text, marks = {}) {
   const made = { text };
   if (marks.vid) made.vid = marks.vid;
-  if (marks.ghost) made.ghost = true;
+  for (const flag of FLAGS) if (marks[flag]) made[flag] = true;
   return made;
 }
 
@@ -85,6 +88,10 @@ export function marksAt(block, offset) {
     if (left.vid && left.vid === right.vid) marks.vid = left.vid;
     if (left.ghost && right.ghost) marks.ghost = true;
   }
+  // Bold and italic carry on from the text before, as in other Mac editors.
+  const style = left ?? right;
+  if (style?.bold) marks.bold = true;
+  if (style?.italic) marks.italic = true;
   return marks;
 }
 
@@ -100,9 +107,7 @@ export function atMarkedEdge(block, offset) {
 }
 
 function marksOf(piece) {
-  const marks = {};
-  if (piece.vid) marks.vid = piece.vid;
-  if (piece.ghost) marks.ghost = true;
+  const { text, ...marks } = run('', piece);
   return marks;
 }
 
@@ -212,7 +217,73 @@ function mapRange(blocks, start, end, change) {
 
 /** Sets or clears ghost on exactly the given range. */
 export function setGhost(blocks, start, end, on) {
-  return mapRange(blocks, start, end, (piece) => run(piece.text, { vid: piece.vid, ghost: on }));
+  return mapRange(blocks, start, end, (piece) => run(piece.text, { ...piece, ghost: on }));
+}
+
+// --- bold and italic ----------------------------------------------------------------------------
+
+/** Sets or clears `mark` ('bold' or 'italic') on exactly the given range. */
+export function setMark(blocks, start, end, mark, on) {
+  return mapRange(blocks, start, end, (piece) => run(piece.text, { ...piece, [mark]: on }));
+}
+
+/**
+ * What the bold or italic command acts on: the selection, or the word at a caret. `on` is
+ * false when all of that text has the mark already, so the command takes it off.
+ * @returns {{ start, end, on: boolean } | null} null if there is no word or only spaces
+ */
+export function markPlan(blocks, selection, mark) {
+  if (!selection) return null;
+  let { start, end } = selection;
+  if (start.block === end.block && start.offset === end.offset) {
+    const word = wordAt(textOf(blocks[start.block]), start.offset);
+    if (!word) return null;
+    end = { block: start.block, offset: word.end };
+    start = { block: start.block, offset: word.start };
+  }
+  if (!/\S/.test(extractText(blocks, start, end))) return null;
+  let all = true;
+  for (let i = start.block; i <= end.block && all; i++) {
+    const from = i === start.block ? start.offset : 0;
+    const to = i === end.block ? end.offset : lengthOf(blocks[i]);
+    let at = 0;
+    for (const piece of blocks[i].runs) {
+      const pieceEnd = at + piece.text.length;
+      if (pieceEnd > from && at < to && !piece[mark]) all = false;
+      at = pieceEnd;
+    }
+  }
+  return { start: { ...start }, end: { ...end }, on: !all };
+}
+
+// A closing marker just typed after words that an opening one starts. The opener stands at
+// the start of the line or after a space or an opening bracket or quote, so that "5 * 3 *"
+// and "snake*case*" stay as they are; the words do not start or end with a space.
+const TYPED = [
+  { mark: 'bold', size: 2, pattern: /(^|[\s(\["'“‘])\*\*([^\s*](?:[^*]*[^\s*])?)\*\*$/u },
+  { mark: 'italic', size: 1, pattern: /(^|[\s(\["'“‘])\*([^\s*](?:[^*]*[^\s*])?)\*$/u },
+];
+
+/**
+ * Typing Markdown: with a caret at `pos` just after "**words**" or "*words*", the words
+ * become bold or italic and the asterisks go.
+ * @returns {{ blocks, caret } | null} null if the text before the caret is not one of those
+ */
+export function typedEmphasis(blocks, pos) {
+  const block = blocks[pos.block];
+  if (!block || block.kind === 'blank') return null;
+  const before = textOf(block).slice(0, pos.offset);
+  for (const { mark, size, pattern } of TYPED) {
+    const found = pattern.exec(before);
+    if (!found) continue;
+    const open = found.index + found[1].length;
+    const close = pos.offset - size;
+    const marked = setMark(blocks, { block: pos.block, offset: open + size }, { block: pos.block, offset: close }, mark, true);
+    const text = textOf(marked[pos.block]);
+    const marker = (i) => (i >= open && i < open + size) || (i >= close && i < pos.offset);
+    return { blocks: rewriteBlock(marked, pos.block, (i) => (marker(i) ? '' : text[i])), caret: { block: pos.block, offset: pos.offset - 2 * size } };
+  }
+  return null;
 }
 
 // --- rewriting --------------------------------------------------------------------------------
@@ -240,13 +311,13 @@ export function rewriteBlock(blocks, index, write) {
 
 /** Marks `start`..`end` of one block as inline group `vid`, replacing any groups inside. */
 export function wrapInline(blocks, index, start, end, vid) {
-  return mapRange(blocks, { block: index, offset: start }, { block: index, offset: end }, (piece) => run(piece.text, { vid, ghost: piece.ghost }));
+  return mapRange(blocks, { block: index, offset: start }, { block: index, offset: end }, (piece) => run(piece.text, { ...piece, vid }));
 }
 
 /** Makes block `index` a paragraph group, dissolving inline groups inside it. */
 export function setBlockGroup(blocks, index, vid) {
   const block = blocks[index];
-  const made = withRuns(block, block.runs.map((piece) => run(piece.text, { ghost: piece.ghost })));
+  const made = withRuns(block, block.runs.map((piece) => run(piece.text, { ...piece, vid: undefined })));
   made.vid = vid;
   return replaceBlocks(blocks, index, 1, made);
 }
@@ -256,7 +327,7 @@ export function clearGroup(blocks, vid) {
   return blocks.map((block) => {
     const marked = block.vid === vid || block.runs.some((piece) => piece.vid === vid);
     if (!marked) return block;
-    const cleared = withRuns(block, block.runs.map((piece) => (piece.vid === vid ? run(piece.text, { ghost: piece.ghost }) : piece)));
+    const cleared = withRuns(block, block.runs.map((piece) => (piece.vid === vid ? run(piece.text, { ...piece, vid: undefined }) : piece)));
     if (block.vid === vid) delete cleared.vid;
     return cleared;
   });
@@ -314,11 +385,13 @@ export function setGroupText(blocks, vid, text) {
   const where = locateGroup(blocks, vid);
   if (!where) return blocks;
   const block = blocks[where.block];
-  if (where.whole) return replaceBlocks(blocks, where.block, 1, withRuns(block, [run(text)]));
+  // The new text takes the bold and italic of the group's first character.
+  const style = (first) => ({ bold: first?.bold, italic: first?.italic });
+  if (where.whole) return replaceBlocks(blocks, where.block, 1, withRuns(block, [run(text, style(block.runs[0]))]));
   const [before, rest] = splitRuns(block.runs, where.start);
   const [inside, after] = splitRuns(rest, where.end - where.start);
   const ghost = inside.every((piece) => piece.ghost);
-  return replaceBlocks(blocks, where.block, 1, withRuns(block, [...before, run(text, { vid, ghost }), ...after]));
+  return replaceBlocks(blocks, where.block, 1, withRuns(block, [...before, run(text, { vid, ghost, ...style(inside[0]) }), ...after]));
 }
 
 // An "a" or "an" standing alone just before `offset`, with one space after it.
@@ -393,7 +466,7 @@ function sameBlock(a, b) {
   for (let i = 0; i < a.runs.length; i++) {
     const one = a.runs[i];
     const other = b.runs[i];
-    if (one.text !== other.text || one.vid !== other.vid || Boolean(one.ghost) !== Boolean(other.ghost)) return false;
+    if (one.text !== other.text || !sameMarks(one, other)) return false;
   }
   return true;
 }
@@ -438,7 +511,7 @@ export function normalizeBlocks(blocks, groups) {
       }
       previousVid = vid;
       if (vid) seen.set(vid, (seen.get(vid) ?? '') + piece.text);
-      return vid === piece.vid ? piece : run(piece.text, { ghost: piece.ghost });
+      return vid === piece.vid ? piece : run(piece.text, { ...piece, vid: undefined });
     });
 
     const cleaned = withRuns(block.kind === 'blank' ? { kind: 'p' } : block, runs);

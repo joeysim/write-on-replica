@@ -473,3 +473,75 @@ test('every place in a paragraph group is inside it', () => {
   assert.deepEqual(carryCaret({ block: 3, offset: 60 }, was, end, -40), end);
   assert.deepEqual(carryCaret({ block: 4, offset: 5 }, was, end, -40), { block: 4, offset: 5 });
 });
+
+// --- bold and italic ---------------------------------------------------------------------------
+
+import { markPlan, setMark, typedEmphasis } from '../../web/src/doc/blocks.js';
+
+const P = (...runs) => ({ kind: 'p', runs: runs.map((r) => (typeof r === 'string' ? { text: r } : r)) });
+const caretAt = (block, offset) => ({ start: at(block, offset), end: at(block, offset), collapsed: true });
+
+test('bold on a caret takes the word at the caret, and takes it off when all of it is bold', () => {
+  assert.deepEqual(markPlan([P('one two')], caretAt(0, 5), 'bold'), { start: at(0, 4), end: at(0, 7), on: true });
+  assert.deepEqual(markPlan([P('one ', { text: 'two', bold: true })], caretAt(0, 5), 'bold'), { start: at(0, 4), end: at(0, 7), on: false });
+  assert.deepEqual(markPlan([P('one ', { text: 'two', bold: true })], { start: at(0, 0), end: at(0, 7) }, 'bold'), { start: at(0, 0), end: at(0, 7), on: true });
+});
+
+test('there is nothing to make bold on a caret with no word, or a selection of spaces', () => {
+  assert.equal(markPlan([P('a   b')], caretAt(0, 2), 'bold'), null);
+  assert.equal(markPlan([P('a   b')], { start: at(0, 1), end: at(0, 4) }, 'italic'), null);
+});
+
+test('setMark sets and clears one mark on exactly the range', () => {
+  const bold = setMark([P('one two')], at(0, 4), at(0, 7), 'bold', true);
+  assert.deepEqual(bold[0].runs, [{ text: 'one ' }, { text: 'two', bold: true }]);
+  const both = setMark(bold, at(0, 0), at(0, 7), 'italic', true);
+  assert.deepEqual(both[0].runs, [{ text: 'one ', italic: true }, { text: 'two', bold: true, italic: true }]);
+  assert.deepEqual(setMark(both, at(0, 0), at(0, 7), 'bold', false)[0].runs, [{ text: 'one two', italic: true }]);
+});
+
+test('ghosting, grouping and ungrouping keep bold and italic', () => {
+  const bold = [P('one ', { text: 'two', bold: true, italic: true })];
+  const ghosted = setGhost(bold, at(0, 4), at(0, 7), true);
+  assert.deepEqual(ghosted[0].runs[1], { text: 'two', ghost: true, bold: true, italic: true });
+  const grouped = wrapInline(bold, 0, 4, 7, 'g1');
+  assert.deepEqual(grouped[0].runs[1], { text: 'two', vid: 'g1', bold: true, italic: true });
+  assert.deepEqual(clearGroup(grouped, 'g1')[0].runs[1], { text: 'two', bold: true, italic: true });
+  assert.deepEqual(setBlockGroup(bold, 0, 'g2')[0].runs[1], { text: 'two', bold: true, italic: true });
+  const groups = { g1: { scope: 'word', variants: ['two', 'three'], active: 0 } };
+  assert.deepEqual(normalizeBlocks(grouped, groups).blocks[0].runs[1], { text: 'two', vid: 'g1', bold: true, italic: true });
+  const orphan = normalizeBlocks(grouped, {}).blocks[0].runs;
+  assert.deepEqual(orphan[1], { text: 'two', bold: true, italic: true });
+});
+
+test('a group shown with other text takes the marks of its first character', () => {
+  const blocks = [P('one ', { text: 'tw', vid: 'g1', bold: true }, { text: 'o', vid: 'g1' })];
+  assert.deepEqual(setGroupText(blocks, 'g1', 'three')[0].runs, [{ text: 'one ' }, { text: 'three', vid: 'g1', bold: true }]);
+});
+
+test('text typed at the end of a bold run, or before one at the start, is bold', () => {
+  const end = insertText([P({ text: 'big', bold: true }, ' deal')], at(0, 3), 'ger');
+  assert.deepEqual(end.blocks[0].runs, [{ text: 'bigger', bold: true }, { text: ' deal' }]);
+  const start = insertText([P({ text: 'big', italic: true })], at(0, 0), 'very ');
+  assert.deepEqual(start.blocks[0].runs, [{ text: 'very big', italic: true }]);
+  assert.deepEqual(marksAt(P({ text: 'big', bold: true }, ' deal'), 3), { bold: true });
+});
+
+test('typing **word** makes the word bold, and *word* makes it italic', () => {
+  const bold = typedEmphasis([P('say **hi**')], at(0, 10));
+  assert.deepEqual(bold.blocks[0].runs, [{ text: 'say ' }, { text: 'hi', bold: true }]);
+  assert.deepEqual(bold.caret, at(0, 6));
+  const italic = typedEmphasis([P('a *b* c')], at(0, 5));
+  assert.deepEqual(italic.blocks[0].runs, [{ text: 'a ' }, { text: 'b', italic: true }, { text: ' c' }]);
+  assert.deepEqual(italic.caret, at(0, 3));
+  const quoted = typedEmphasis([P('("*so*')], at(0, 6));
+  assert.equal(textOf(quoted.blocks[0]), '("so');
+});
+
+test('asterisks that are not a pair around words stay as they are', () => {
+  assert.equal(typedEmphasis([P('**hi*')], at(0, 5)), null);
+  assert.equal(typedEmphasis([P('5 * 3 *')], at(0, 7)), null);
+  assert.equal(typedEmphasis([P('snake*case*')], at(0, 11)), null);
+  assert.equal(typedEmphasis([P('a ** b')], at(0, 6)), null);
+  assert.equal(typedEmphasis([P('a *b* c')], at(0, 7)), null);
+});
