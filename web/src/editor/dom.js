@@ -1,6 +1,7 @@
 // Blocks to DOM and back. In the page a block is a <p>: headings carry data-h (their "# "
 // marker is not shown), paragraph groups carry data-vid, and runs are text with
-// <span data-vid> and <span data-ghost> around them, nested as format.js writes them.
+// <span data-vid> and <span data-ghost> around them, nested as format.js writes them, and
+// <strong> and <em> for bold and italic.
 
 import { runsToHtml } from '../doc/format.js';
 import { isId } from '../doc/ids.js';
@@ -45,16 +46,22 @@ export function readBlock(p) {
     if (!node.data) continue;
     let vid;
     let ghost = false;
+    let bold = false;
+    let italic = false;
     for (let el = node.parentElement; el && el !== p; el = el.parentElement) {
       if (!vid && isId(el.dataset.vid)) vid = el.dataset.vid;
       if ('ghost' in el.dataset) ghost = true;
+      if (el.tagName === 'STRONG' || el.tagName === 'B') bold = true;
+      if (el.tagName === 'EM' || el.tagName === 'I') italic = true;
     }
     const last = runs[runs.length - 1];
-    if (last && last.vid === vid && Boolean(last.ghost) === ghost) last.text += node.data;
+    if (last && last.vid === vid && Boolean(last.ghost) === ghost && Boolean(last.bold) === bold && Boolean(last.italic) === italic) last.text += node.data;
     else {
       const run = { text: node.data };
       if (vid) run.vid = vid;
       if (ghost) run.ghost = true;
+      if (bold) run.bold = true;
+      if (italic) run.italic = true;
       runs.push(run);
     }
   }
@@ -68,7 +75,7 @@ export function readBlock(p) {
 
 /**
  * Whether the element holds only what rendering would put there: text, the two kinds of
- * span, and a lone <br> when empty. Browsers leave other things behind after some edits
+ * span, <strong> and <em>, and a lone <br> when empty. Browsers leave other things behind after some edits
  * (empty spans, style attributes, stray <br>s); such a block is rendered again.
  */
 export function isTidy(p) {
@@ -85,6 +92,14 @@ export function isTidy(p) {
       if (node.tagName === 'BR') {
         breaks += 1;
         if (parent !== p) return false;
+        continue;
+      }
+      if (node.tagName === 'STRONG' || node.tagName === 'EM') {
+        // As rendering writes them: <strong> holds text or one <em>, and <em> holds text.
+        const inner = [...node.childNodes];
+        const shaped = node.tagName === 'EM' ? inner.every((n) => n.nodeType === Node.TEXT_NODE) : inner.length === 1 && (inner[0].nodeType === Node.TEXT_NODE || (inner[0].tagName === 'EM' && !inner[0].attributes.length && inner[0].childNodes.length === 1 && inner[0].firstChild.nodeType === Node.TEXT_NODE));
+        if (!shaped || node.attributes.length || node.textContent === '') return false;
+        hasText = true;
         continue;
       }
       if (node.tagName !== 'SPAN' || node.hasAttribute('style')) return false;

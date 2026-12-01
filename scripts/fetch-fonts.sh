@@ -24,6 +24,10 @@ fetch "$PLEX/fonts/complete/woff2/IBMPlexMono-Regular.woff2" IBMPlexMono-Regular
   49ce58b41a0e1cb921c0f58d9a5b8b96a2cc21437c7066f3ba4f24873076d131
 fetch "$PLEX/fonts/complete/woff2/IBMPlexMono-Bold.woff2" IBMPlexMono-Bold.woff2 \
   5788454f0ba4bd6300752c474215c4dd926682fa173ae1c6252d57828b6a235d
+fetch "$PLEX/fonts/complete/woff2/IBMPlexMono-Italic.woff2" IBMPlexMono-Italic.woff2 \
+  6afc2a6edd9a1d1f8104daf139a5062392f47da2f97fe19cb18a6a5a1fa67ec3
+fetch "$PLEX/fonts/complete/woff2/IBMPlexMono-BoldItalic.woff2" IBMPlexMono-BoldItalic.woff2 \
+  b0bfaa05c90c662c164ca0515ec42baddac93129eab1af067f8872d84f10df46
 fetch "$CAVEAT/Caveat%5Bwght%5D.ttf" Caveat-Variable.ttf \
   0bdb6b660482d31531b3945849fba5916b3ef8695da7024a9e6b9ee3c4157988
 fetch "$PLEX/LICENSE.txt" LICENSE-IBM-Plex.txt

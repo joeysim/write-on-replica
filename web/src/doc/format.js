@@ -15,7 +15,7 @@
 //
 // `html` is the editor's own record: one <p> per block, <p><br></p> for a blank line,
 // headings as "<p># …</p>", inline groups as <span data-vid="id">, paragraph groups as
-// <p data-vid="id">, ghost runs as <span data-ghost>.
+// <p data-vid="id">, ghost runs as <span data-ghost>, bold as <strong> and italic as <em>.
 //
 // In memory a document is a DocState: { html, groups, overflow }.
 
@@ -29,7 +29,7 @@ const META_CLOSE = ' -->';
 
 // --- html <-> blocks --------------------------------------------------------------------
 //
-// A block is { kind: 'p' | 'h' | 'blank', level?, vid?, runs: [{ text, vid?, ghost? }] }.
+// A block is { kind: 'p' | 'h' | 'blank', level?, vid?, runs: [{ text, vid?, ghost?, bold?, italic? }] }.
 // Runs are flat; nesting of ghost and group spans is rebuilt when writing.
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
@@ -62,13 +62,15 @@ function attributes(source) {
 }
 
 function sameMarks(a, b) {
-  return a.vid === b.vid && Boolean(a.ghost) === Boolean(b.ghost);
+  return a.vid === b.vid && ['ghost', 'bold', 'italic'].every((flag) => Boolean(a[flag]) === Boolean(b[flag]));
 }
 
-function makeRun(text, vid, ghost) {
+function makeRun(text, vid, ghost, style = {}) {
   const run = { text };
   if (vid) run.vid = vid;
   if (ghost) run.ghost = true;
+  if (style.bold) run.bold = true;
+  if (style.italic) run.italic = true;
   return run;
 }
 
@@ -107,6 +109,8 @@ export function htmlToBlocks(html, unread = null) {
   let blockVid;
   let runs = [];
   let spans = [];
+  let bold = 0; // how many <strong> or <b> are open
+  let italic = 0; // and <em> or <i>
   const idOf = (attrs) => {
     const value = attrs['data-vid'];
     if (!value) return undefined;
@@ -121,6 +125,8 @@ export function htmlToBlocks(html, unread = null) {
     blockVid = undefined;
     runs = [];
     spans = [];
+    bold = 0;
+    italic = 0;
   };
 
   const token = /<(\/?)([a-zA-Z][a-zA-Z0-9]*)([^>]*)>|([^<]+)|(<)/g;
@@ -134,7 +140,7 @@ export function htmlToBlocks(html, unread = null) {
       }
       const vid = [...spans].reverse().find((s) => s.vid)?.vid;
       const ghost = spans.some((s) => s.ghost);
-      runs.push(makeRun(value.replace(/[\r\n]+/g, ' '), vid, ghost));
+      runs.push(makeRun(value.replace(/[\r\n]+/g, ' '), vid, ghost, { bold: bold > 0, italic: italic > 0 }));
       continue;
     }
     const tag = rawTag.toLowerCase();
@@ -151,11 +157,23 @@ export function htmlToBlocks(html, unread = null) {
         spans.push({ vid: idOf(attrs), ghost: 'data-ghost' in attrs });
         open = true;
       }
+    } else if (tag === 'strong' || tag === 'b') {
+      bold = Math.max(0, bold + (closing ? -1 : 1));
+    } else if (tag === 'em' || tag === 'i') {
+      italic = Math.max(0, italic + (closing ? -1 : 1));
     }
     // <br> marks a blank block and carries no text; every other tag is ignored.
   }
   if (open) close();
   return blocks;
+}
+
+/** A run's text, in <strong> and <em> as it is bold and italic. */
+function styledText(run) {
+  let html = escapeText(run.text);
+  if (run.italic) html = `<em>${html}</em>`;
+  if (run.bold) html = `<strong>${html}</strong>`;
+  return html;
 }
 
 /** The inline html for a block's runs, with ghost and group spans nested canonically. */
@@ -178,11 +196,11 @@ export function runsToHtml(runs) {
       inGhost = ghost;
     }
     if (!unit.vid) {
-      html += escapeText(unit.runs[0].text);
+      html += styledText(unit.runs[0]);
     } else {
       html += `<span data-vid="${escapeAttribute(unit.vid)}">`;
       for (const run of unit.runs) {
-        html += run.ghost && !ghost ? `<span data-ghost>${escapeText(run.text)}</span>` : escapeText(run.text);
+        html += run.ghost && !ghost ? `<span data-ghost>${styledText(run)}</span>` : styledText(run);
       }
       html += '</span>';
     }
@@ -460,7 +478,7 @@ function reattach(blocks, vid, group, preferred) {
       if (run.vid) continue;
       const at = findWhole(run.text, active);
       if (at < 0) continue;
-      const pieces = [makeRun(run.text.slice(0, at)), makeRun(active, vid), makeRun(run.text.slice(at + active.length))];
+      const pieces = [makeRun(run.text.slice(0, at), undefined, false, run), makeRun(active, vid, false, run), makeRun(run.text.slice(at + active.length), undefined, false, run)];
       block.runs.splice(r, 1, ...pieces.filter((p) => p.text));
       return true;
     }

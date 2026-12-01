@@ -88,7 +88,7 @@ test('html written by a browser parses too', () => {
   // innerHTML writes boolean attributes with ="" and may add other attributes.
   const blocks = htmlToBlocks('<p class="x">Hi <span data-ghost="">there</span>&nbsp;you <b>bold</b></p><p></p>');
   assert.deepEqual(blocks, [
-    { kind: 'p', runs: [{ text: 'Hi ' }, { text: 'there', ghost: true }, { text: ' you bold' }] },
+    { kind: 'p', runs: [{ text: 'Hi ' }, { text: 'there', ghost: true }, { text: ' you ' }, { text: 'bold', bold: true }] },
     { kind: 'blank', runs: [] },
   ]);
 });
@@ -481,4 +481,19 @@ test('ids that name what every object has cannot stand in for a group', () => {
 test('whatever an id holds, it cannot break out of its attribute when written', () => {
   const blocks = [{ kind: 'p', vid: 'p" onclick="x', runs: [{ text: 'a ' }, { text: 'word', vid: 'w"><img src=x onerror=y>' }] }];
   assert.equal(blocksToHtml(blocks), '<p data-vid="p&quot; onclick=&quot;x">a <span data-vid="w&quot;&gt;&lt;img src=x onerror=y&gt;">word</span></p>');
+});
+
+// --- bold and italic in html -------------------------------------------------------------------
+
+test('html reads <strong> and <b> as bold, <em> and <i> as italic', () => {
+  const [block] = htmlToBlocks('<p>a <strong>b</strong> <em><b>c</b></em> <i>d</i></p>');
+  assert.deepEqual(block.runs, [{ text: 'a ' }, { text: 'b', bold: true }, { text: ' ' }, { text: 'c', bold: true, italic: true }, { text: ' ' }, { text: 'd', italic: true }]);
+});
+
+test('bold and italic are written as <strong> and <em>, inside group and ghost spans', () => {
+  const html = '<p>a <strong>b</strong> <strong><em>c</em></strong></p>';
+  assert.equal(blocksToHtml(htmlToBlocks(html)), html);
+  const marked = '<p><span data-ghost>x <span data-vid="aaaaaa1"><strong>bold</strong> word</span></span></p>';
+  assert.equal(blocksToHtml(htmlToBlocks(marked)), marked);
+  assert.deepEqual(htmlToBlocks(marked)[0].runs[1], { text: 'bold', vid: 'aaaaaa1', ghost: true, bold: true });
 });
