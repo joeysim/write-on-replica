@@ -372,6 +372,8 @@ export function createEditor(root) {
     if (source && (inside(source, at) || samePosition(at, source.end))) return; // dropped on itself
     change('drop', (draft) => {
       let target = at;
+      // Text moved within the page keeps its bold and italic, as a cut and paste does.
+      const runs = source ? doc.extractRuns(draft.blocks, source.start, source.end) : null;
       if (source) {
         // Moving text within the page: take it out first, and shift the target if it sat after it.
         const cut = doc.deleteRange(draft.blocks, source.start, source.end);
@@ -384,7 +386,7 @@ export function createEditor(root) {
           };
         }
       }
-      const placed = doc.insertText(draft.blocks, target, text);
+      const placed = runs ? doc.insertRuns(draft.blocks, target, runs) : doc.insertText(draft.blocks, target, text);
       draft.blocks = placed.blocks;
       draft.selection = { start: placed.caret };
     });

@@ -274,7 +274,9 @@ export function markPlan(blocks, selection, mark) {
     let at = 0;
     for (const piece of blocks[i].runs) {
       const pieceEnd = at + piece.text.length;
-      if (pieceEnd > from && at < to && !piece[mark]) all = false;
+      // A space looks the same either way, so only the characters that are not spaces count.
+      const inside = piece.text.slice(Math.max(from, at) - at, Math.min(to, pieceEnd) - at);
+      if (!piece[mark] && /\S/.test(inside)) all = false;
       at = pieceEnd;
     }
   }

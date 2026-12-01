@@ -555,3 +555,8 @@ test('asterisks that are not a pair around words stay as they are', () => {
   assert.equal(typedEmphasis([P('a ** b')], at(0, 6)), null);
   assert.equal(typedEmphasis([P('a *b* c')], at(0, 7)), null);
 });
+
+test('spaces do not count when bold decides whether all of a selection is bold', () => {
+  const blocks = [P({ text: 'a', bold: true }, ' ', { text: 'b', bold: true })];
+  assert.deepEqual(markPlan(blocks, { start: at(0, 0), end: at(0, 3) }, 'bold'), { start: at(0, 0), end: at(0, 3), on: false });
+});

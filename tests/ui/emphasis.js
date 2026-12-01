@@ -104,3 +104,20 @@ forged.setData('application/x-write-on', '{"lines":[[{"text":"x","vid":"aaaaaa1"
 editor.root.dispatchEvent(new ClipboardEvent('paste', { clipboardData: forged, bubbles: true, cancelable: true }));
 await t.settle();
 t.equal(html(), '<p>To: Bold?plain</p>', 'and runs that are not what Write On writes are not taken');
+
+// --- dragging inside the page -----------------------------------------------------------------------
+
+load('<p><strong>Move</strong> me <em>here</em> please.</p>');
+editor.select({ block: 0, offset: 0 }, { block: 0, offset: 5 });
+await t.settle();
+const drag = new DataTransfer();
+const send = (type, target, x = 0, y = 0) => target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y, dataTransfer: drag }));
+send('dragstart', editor.root);
+drag.setData('text/plain', 'Move ');
+const spot = t.rangeOfText('please').getClientRects()[0];
+const [dx, dy] = [spot.left + 1, spot.top + spot.height / 2];
+send('dragover', document.elementFromPoint(dx, dy), dx, dy);
+send('drop', document.elementFromPoint(dx, dy), dx, dy);
+send('dragend', editor.root);
+await t.settle();
+t.equal(html(), '<p>me <em>here</em> <strong>Move</strong> please.</p>', 'a bold word dragged to another place stays bold');
