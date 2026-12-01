@@ -49,7 +49,7 @@ $CHANGES
 
 ## The download
 
-\`$(basename "$ZIP")\` contains the app that \`scripts/package.sh\` builds at this tag. The app runs on Apple silicon and Intel Macs with macOS 13 or later. The zip is $SIZE.
+\`$(basename "$ZIP")\` contains the app that \`scripts/package.sh\` builds at this tag. The app runs on Apple silicon Macs with macOS 13 or later. The zip is $SIZE.
 
 The [release workflow]($REPO/blob/main/.github/workflows/release.yml) built the app on a Mac at GitHub. Before it published the zip, it ran the unit tests. Then it ran the app from the zip.
 

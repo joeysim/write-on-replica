@@ -38,9 +38,8 @@ Build it yourself, which is the surer way, or download a built copy (below).
 
 - macOS 13 or later is what the app is built for. It has been built and run on macOS 26
   only.
-- Either kind of Mac. The app is universal: one executable with a half for Apple silicon
-  and a half for Intel. It has been built and run on Apple silicon only. Every UI scenario
-  passes on the Intel half too, but under Rosetta: no Intel Mac has run it.
+- A Mac with Apple silicon. From 2.0 the app is built for Apple silicon only, because
+  macOS is ending its support for Intel. For an Intel Mac, use a 1.x release.
 - To build it: the Xcode Command Line Tools (`xcode-select --install`), with Swift 5.9 or
   later (it has been built with 6.3 only). Xcode itself is not needed.
 - For the tests only: Node. They have been run with Node 26; 22 or later should do, since
@@ -346,16 +345,13 @@ These need someone at the Mac:
     service other than LunaRoute, and press Test connection. Then ask for alternatives
     (Ctrl+Shift+G) and run a pass from the Lab. Nobody has yet, OpenAI's way or
     Anthropic's (see [The AI](#the-ai)).
-17. **An Intel Mac.** Build the app on one, or take a copy to one, and go through this
-    list. Nobody has yet: the Intel half has run only under Rosetta (see
-    [Build and run](#build-and-run)).
-18. **A downloaded copy.** Download the zip from a release, unzip it and open the app.
+17. **A downloaded copy.** Download the zip from a release, unzip it and open the app.
     macOS should refuse it once, and open it after the command in
     [Build and run](#build-and-run). Then open a `.md` file with File ▸ Open: it should
     not be grayed out. On the first other Mac it was tried on, every one was, until
     that was mended. Releases 1.1.1 to 1.2.2 have opened this way on that Mac, a MacBook
     Pro with macOS 26.4.1.
-19. **Check for Updates.** With a release in Applications, choose Write On ▸ Check for
+18. **Check for Updates.** With a release in Applications, choose Write On ▸ Check for
     Updates… when a later release is out. It should offer the update, install it and open
     again with the documents that were open, and macOS should ask nothing: no refusal,
     no command, no password. On 2 November 2026 that MacBook Pro updated itself from 1.2.1
@@ -550,11 +546,6 @@ Outside scripted runs the app uses one unpublished setting of the web view,
 `ui-test.sh` or `bench.sh` builds and tests a second copy, so the one in `build/` can stay
 open while you work.
 
-`WRITEON_ARCH=x86_64` in front of `scripts/check.sh` or `ui-test.sh` runs the scenarios on
-the app's Intel half. On an Apple silicon Mac that is under Rosetta, which has to be
-installed. `tests/ui/smoke.js` checks on every run that the app has both halves, and that
-a half that was asked for is the one running.
-
 One scenario does ask a real service, and steps aside unless told to run:
 
 ```sh
@@ -613,7 +604,7 @@ them: major, minor, patch. Write On ▸ About Write On shows it. What each numbe
 - **Major** goes up when something you rely on stops working as it did: a file an earlier
   version saved no longer opens with all that was in it, a setting or a name read from the
   environment (`WRITEON_API_KEY` and the others) goes or changes its meaning, or the app
-  needs a newer macOS than it did.
+  needs a newer macOS, or a kind of Mac, than it did.
 - **Minor** goes up when the app can do something it could not, and all of that still
   holds.
 - **Patch** goes up for a mend that adds nothing and takes nothing away.
@@ -635,7 +626,7 @@ number was, the commit it was built from (from 1.0.3 on). The build number itsel
 the app, where macOS reads it.
 
 `scripts/package.sh` makes that copy. It builds the app afresh, zips it, and opens the zip
-again to see that the signature holds, that both halves are there, and that nothing of the
+again to see that the signature holds, that the app is for Apple silicon only, and that nothing of the
 Mac that built it is in it: a release build has the entries a debugger would use taken
 out, because they name every source file by its full path, home folder and all. It will
 not package a working copy with changes that are not committed.

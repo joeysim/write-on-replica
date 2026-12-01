@@ -6,6 +6,9 @@ release that brings it.
 
 ## Unreleased
 
+- Write On runs on Apple silicon Macs only, because macOS is ending its support for Intel.
+  On an Intel Mac, keep a 1.x release, and do not install this version: Check for Updates
+  in 1.x installs it, and then it does not open.
 - The note for 1.1.1 was wrong about the Keychain. After each update, it asks once for your
   password before the new version reads your key, even if you chose Always Allow before.
   The certificate is not from Apple, so the Keychain ties the key to each build.

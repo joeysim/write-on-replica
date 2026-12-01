@@ -38,7 +38,7 @@ ditto -x -k "$ZIP" "$OPENED"
 APP="$OPENED/Write_On.app"
 [ "$(ls -A "$OPENED")" = "Write_On.app" ] || fail "the zip holds more than the app"
 codesign --verify --deep --strict "$APP" 2>/dev/null || fail "the app's signature does not hold once it is unzipped"
-[ "$(lipo -archs "$APP/Contents/MacOS/WriteOn" | tr ' ' '\n' | sort | xargs)" = "arm64 x86_64" ] || fail "the app is not universal"
+[ "$(lipo -archs "$APP/Contents/MacOS/WriteOn")" = "arm64" ] || fail "the app is not for Apple silicon only"
 for mine in "$HOME" "$(scutil --get LocalHostName 2>/dev/null || true)"; do
   [ -z "$mine" ] || ! grep -r -a -q -F -e "$mine" "$APP" || fail "the app has '$mine' in it"
 done
