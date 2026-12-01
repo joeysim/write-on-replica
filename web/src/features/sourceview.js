@@ -29,7 +29,7 @@ export function createSourceView({ editor, ui, commands, native, trimmed = () =>
   let relabel = 0;
 
   /** The piece as it reads now, as Markdown. Not a file: no line break is added at its end. */
-  const markdown = (state) => plainText(state, { withoutGhost: true });
+  const markdown = (state) => plainText(state, { withoutGhost: true, markdown: true });
   /** What the tab that is showing shows, and what Copy copies. */
   const text = () => {
     const state = editor.getState();

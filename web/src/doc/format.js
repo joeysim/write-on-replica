@@ -22,6 +22,7 @@
 import { isValidGroup, tidyGroup } from './model.js';
 import { clearGroup } from './blocks.js';
 import { isId } from './ids.js';
+import { readEmphasis, writeEmphasis, readingOf } from './emphasis.js';
 
 const OVERFLOW_MARK = '<!-- overflow -->';
 const META_OPEN = '<!-- write_on ';
@@ -228,8 +229,24 @@ const OPENS = /(^|[.!?…]["'”’)\]]*)$/;
 const capitalized = (text) =>
   text.replace(/^(\s*["'“‘(\[]*)(\p{Ll})(\p{L}*)/u, (all, lead, first, rest) => (/\p{Lu}/u.test(rest) ? all : lead + first.toUpperCase() + rest));
 
-function blockText(block, { withoutGhost = false } = {}) {
-  if (!withoutGhost) return block.runs.map((r) => r.text).join('');
+/**
+ * The block's runs as they read, with ghosted runs taken out when `withoutGhost` is set and
+ * the gaps they leave closed. Each run keeps its marks.
+ */
+function blockPieces(block, { withoutGhost = false } = {}) {
+  if (!withoutGhost) return block.runs;
+  const pieces = [];
+  const trimEnd = () => {
+    while (pieces.length) {
+      const last = pieces[pieces.length - 1];
+      const kept = last.text.trimEnd();
+      if (kept) {
+        pieces[pieces.length - 1] = { ...last, text: kept };
+        return;
+      }
+      pieces.pop();
+    }
+  };
   let text = '';
   let dropped = false;
   let spaced = false; // whether what was dropped had a space at either end of it
@@ -247,35 +264,62 @@ function blockText(block, { withoutGhost = false } = {}) {
       // Close the gap the ghosted run leaves behind: one space where there were two, none
       // before a stop or a comma, and one where the only space went with the ghosted words.
       if (/\s$/.test(text) && /^\s/.test(next)) next = next.trimStart();
-      if (/^[,.;:!?]/.test(next)) text = text.trimEnd();
-      else if (spaced && text !== '' && !/\s$/.test(text) && !/^\s/.test(next)) text += ' ';
+      if (/^[,.;:!?]/.test(next)) {
+        text = text.trimEnd();
+        trimEnd();
+      } else if (spaced && text !== '' && !/\s$/.test(text) && !/^\s/.test(next)) {
+        text += ' ';
+        pieces.push({ text: ' ' });
+      }
       dropped = false;
       spaced = false;
     }
     text += next;
+    pieces.push({ ...run, text: next });
   }
-  return text.trim();
+  trimEnd();
+  while (pieces.length && !pieces[0].text.trimStart()) pieces.shift();
+  if (pieces.length) pieces[0] = { ...pieces[0], text: pieces[0].text.trimStart() };
+  return pieces;
+}
+
+function blockText(block, options = {}) {
+  return blockPieces(block, options)
+    .map((piece) => piece.text)
+    .join('');
 }
 
 function blockToLine(block, options = {}) {
   if (block.kind === 'blank') return '';
-  const text = blockText(block, options);
+  const text = options.markdown ? writeEmphasis(blockPieces(block, options)) : blockText(block, options);
   const marker = block.kind === 'h' && options.headingMarker !== false ? `${'#'.repeat(block.level)} ` : '';
   return marker + text;
 }
 
-/** One line per block, with nothing trimmed. */
-export function blocksToMarkdown(blocks) {
-  return blocks.map((block) => blockToLine(block)).join('\n');
+/**
+ * One line per block, with nothing trimmed.
+ * @param {{marks?: boolean}} options false for the text as 1.x wrote it: no `*` for bold or
+ *   italic, and no `\*` for an asterisk
+ */
+export function blocksToMarkdown(blocks, { marks = true } = {}) {
+  return blocks.map((block) => blockToLine(block, { markdown: marks })).join('\n');
 }
+
+const toRuns = (text) => readEmphasis(text).map((run) => makeRun(run.text, undefined, false, run));
 
 export function markdownToBlocks(markdown) {
   return markdown.split('\n').map((line) => {
     if (line === '') return { kind: 'blank', runs: [] };
     const heading = /^(#{1,6}) (.*)$/.exec(line);
-    if (heading) return { kind: 'h', level: heading[1].length, runs: heading[2] ? [{ text: heading[2] }] : [] };
-    return { kind: 'p', runs: [{ text: line }] };
+    if (heading) return { kind: 'h', level: heading[1].length, runs: toRuns(heading[2]) };
+    return { kind: 'p', runs: toRuns(line) };
   });
+}
+
+/** Whether two lists of blocks read the same: kinds, text, and bold and italic. */
+function sameReading(a, b) {
+  const shape = (blocks) => blocks.map((block) => `${block.kind}${block.level ?? ''}|${readingOf(block.runs)}`).join('\n');
+  return shape(a) === shape(b);
 }
 
 function trimBlankEnd(text) {
@@ -308,10 +352,6 @@ function groupsInDocumentOrder(blocks, groups) {
   return ordered;
 }
 
-function sameBlocks(a, b) {
-  return JSON.stringify(a) === JSON.stringify(b);
-}
-
 /**
  * Everything the ways of writing the file share: the visible text, and whether the editor
  * state needs recording at all. A document with no groups and no ghost runs whose blocks
@@ -333,7 +373,9 @@ function layout(state) {
   // Blank lines at the top are written as they stand, as in the author's files. Those at
   // the end would be lost among the blank lines that keep the parts of the file apart.
   const framedBody = trimBlankEnd(exactBody);
-  const plain = !hasMarks && (overflow ? sameBlocks(markdownToBlocks(framedBody), blocks) : true);
+  // Bold, italic or an asterisk: the Markdown has to read back as the same text to stand alone.
+  const styled = blocks.some((b) => b.runs.some((r) => r.bold || r.italic || r.text.includes('*')));
+  const plain = !hasMarks && (overflow || styled ? sameReading(markdownToBlocks(overflow ? framedBody : exactBody), blocks) : true);
   // A plain file with no overflow keeps its lines exactly, blank edges included.
   const body = plain && !overflow ? exactBody : framedBody;
 
@@ -507,8 +549,10 @@ export function parse(fileText) {
     const unread = { ids: new Set() };
     const recorded = htmlToBlocks(meta.html, unread);
     const total = new Set(recorded.flatMap((b) => [b.vid, ...b.runs.map((r) => r.vid)]).filter(Boolean)).size + unread.ids.size;
-    // Blank lines at either end do not count: files differ in whether they keep them.
-    if (trimBlankLines(blocksToMarkdown(recorded)) === trimBlankLines(text)) {
+    // Blank lines at either end do not count: files differ in whether they keep them. A file
+    // that 1.x wrote has no markers or escapes in its Markdown, and its record still holds.
+    const matches = (marks) => trimBlankLines(blocksToMarkdown(recorded, { marks })) === trimBlankLines(text);
+    if (matches(true) || matches(false)) {
       const { kept, dropped } = keepValidGroups(recorded, meta.groups);
       blocks = recorded;
       groups = kept;
@@ -544,14 +588,15 @@ export function parse(fileText) {
 
 /**
  * The document as text, without blank lines at either end.
- * @param {{withoutGhost?: boolean, headingMarker?: boolean}} options
+ * @param {{withoutGhost?: boolean, headingMarker?: boolean, markdown?: boolean}} options
+ *   `markdown` writes bold and italic with `*`, as the file does
  */
-export function plainText(state, { withoutGhost = false, headingMarker = true } = {}) {
+export function plainText(state, { withoutGhost = false, headingMarker = true, markdown = false } = {}) {
   const lines = [];
   for (const block of trimBlankBlocks(htmlToBlocks(state.html))) {
     // Nothing left of it (all of it ghosted, or a heading never written): it goes, mark and all.
     if (block.kind !== 'blank' && blockText(block, { withoutGhost }) === '') continue;
-    const line = blockToLine(block, { withoutGhost, headingMarker });
+    const line = blockToLine(block, { withoutGhost, headingMarker, markdown });
     if (line === '' && lines[lines.length - 1] === '') continue;
     lines.push(line);
   }

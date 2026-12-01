@@ -497,3 +497,59 @@ test('bold and italic are written as <strong> and <em>, inside group and ghost s
   assert.equal(blocksToHtml(htmlToBlocks(marked)), marked);
   assert.deepEqual(htmlToBlocks(marked)[0].runs[1], { text: 'bold', vid: 'aaaaaa1', ghost: true, bold: true });
 });
+
+// --- bold and italic in Markdown ---------------------------------------------------------------
+
+const P = (...runs) => ({ kind: 'p', runs: runs.map((r) => (typeof r === 'string' ? { text: r } : r)) });
+const reopened = (text) => serialize(parse(text).state);
+
+test('bold and italic come back the same through a plain Markdown file', () => {
+  for (const text of ['**bold**', '*it*', '***both***', 'a **b *c***', '# **Title**', 'x**y**z', '5 * 3 * 2', 'footnote*', '\\*word\\*', '** not bold **']) {
+    assert.equal(reopened(`${text}\n`), `${text}\n`, text);
+  }
+});
+
+test('Markdown reads ** as bold and * as italic, and \\* as an asterisk', () => {
+  assert.deepEqual(markdownToBlocks('a **b** *c* \\*d\\*')[0].runs, [{ text: 'a ' }, { text: 'b', bold: true }, { text: ' ' }, { text: 'c', italic: true }, { text: ' *d*' }]);
+  assert.deepEqual(markdownToBlocks('# *Big* idea')[0], { kind: 'h', level: 1, runs: [{ text: 'Big', italic: true }, { text: ' idea' }] });
+  assert.deepEqual(markdownToBlocks('_not_ __this__')[0].runs, [{ text: '_not_ __this__' }]);
+});
+
+test('an asterisk in the text is escaped where it would be read as a marker', () => {
+  assert.equal(blocksToMarkdown([P('*word*')]), '\\*word\\*');
+  assert.equal(blocksToMarkdown([P('5 * 3')]), '5 * 3');
+  assert.equal(blocksToMarkdown([P('footnote*')]), 'footnote*');
+});
+
+test('spaces at the edges of bold text go outside the markers', () => {
+  assert.equal(blocksToMarkdown([P({ text: 'bold ', bold: true }, 'x')]), '**bold** x');
+  assert.equal(blocksToMarkdown([P('a', { text: ' it', italic: true })]), 'a *it*');
+});
+
+test('a document with bold text and no alternatives is saved as plain Markdown', () => {
+  const text = serialize({ html: '<p>A <strong>bold</strong> <em>move</em></p>', groups: {}, overflow: '' });
+  assert.equal(text, 'A **bold** *move*\n');
+});
+
+test('a 1.x file with literal asterisks and alternatives opens with no note, asterisks and all', () => {
+  const record = JSON.stringify({ version: 1, html: '<p>*word* <span data-vid="aaaaaa1">here</span></p>', groups: { aaaaaa1: { scope: 'word', variants: ['here', 'there'], active: 0 } } });
+  const { state, note } = parse(`*word* here\n\n<!-- write_on ${record} -->\n`);
+  assert.equal(note, null);
+  assert.deepEqual(htmlToBlocks(state.html)[0].runs, [{ text: '*word* ' }, { text: 'here', vid: 'aaaaaa1' }]);
+});
+
+test('Post to X and the file name see words only; the Source view Markdown keeps the markers', () => {
+  const state = { html: '<p># <strong>Big</strong> idea</p><p>So <em>very</em> <span data-ghost>much</span> good.</p>', groups: {}, overflow: '' };
+  assert.equal(plainText(state, { withoutGhost: true, headingMarker: false }), 'Big idea\nSo very good.');
+  assert.equal(suggestedName(htmlToBlocks(state.html)), 'Big idea');
+  assert.equal(plainText(state, { withoutGhost: true, markdown: true }), '# **Big** idea\nSo *very* good.');
+});
+
+test('bold that ends in a backslash, which Markdown cannot hold, is kept by the record', () => {
+  const state = { html: '<p>see <strong>C:\\</strong> now</p>', groups: {}, overflow: '' };
+  const file = serialize(state);
+  assert.match(file, /<!-- write_on /);
+  const back = parse(file);
+  assert.equal(back.note, null);
+  assert.deepEqual(htmlToBlocks(back.state.html)[0].runs, [{ text: 'see ' }, { text: 'C:\\', bold: true }, { text: ' now' }]);
+});
