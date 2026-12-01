@@ -23,6 +23,7 @@ struct MainMenu {
         main.addItem(submenu(appMenu()))
         main.addItem(submenu(fileMenu()))
         main.addItem(submenu(editMenu()))
+        main.addItem(submenu(formatMenu()))
         main.addItem(submenu(viewMenu()))
         main.addItem(submenu(toolsMenu()))
         let window = windowMenu()
@@ -107,6 +108,14 @@ struct MainMenu {
         speech.addItem(item("Start Speaking", #selector(NSTextView.startSpeaking(_:))))
         speech.addItem(item("Stop Speaking", #selector(NSTextView.stopSpeaking(_:))))
         menu.addItem(submenu(speech))
+        return menu
+    }
+
+    /// Bold and italic have the usual Command keys here, and Control keys in the page.
+    private func formatMenu() -> NSMenu {
+        let menu = NSMenu(title: "Format")
+        menu.addItem(command("Bold", "bold", "b", [.command]))
+        menu.addItem(command("Italic", "italic", "i", [.command]))
         return menu
     }
 

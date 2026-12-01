@@ -12,6 +12,7 @@ import { initShortcuts } from './features/shortcuts.js';
 import { createCards } from './features/cards.js';
 import { initAIAlternatives } from './features/ai-alternatives.js';
 import { initGhost } from './features/ghost.js';
+import { initEmphasis } from './features/emphasis.js';
 import { createOverflow } from './features/overflow.js';
 import { createSourceView } from './features/sourceview.js';
 import { createLab } from './features/lab.js';
@@ -54,6 +55,7 @@ const cards = createCards({ editor });
 const ai = createAIClient(native);
 initAIAlternatives({ editor, panel, alternatives, ai, commands });
 initGhost({ editor, commands });
+initEmphasis({ editor, commands });
 const overflow = createOverflow({ editor, ui, commands });
 // While a trim is out, the Markdown tab and Post to X use the piece with the trim's cuts made.
 const trimmed = () => lab.trimmed();

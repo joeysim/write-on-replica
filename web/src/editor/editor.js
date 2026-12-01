@@ -26,6 +26,29 @@ const samePosition = (a, b) => a.block === b.block && a.offset === b.offset;
 const precedes = (a, b) => a.block < b.block || (a.block === b.block && a.offset < b.offset);
 const sameKeys = (a, b) => a.length === b.length && a.every((key, i) => key === b[i]);
 
+// What a copy puts on the clipboard beside the text, for a paste in Write On: the runs.
+const RUNS_TYPE = 'application/x-write-on';
+
+/** The lines of runs in a copy from Write On, or null if they are not what it writes. */
+function readRuns(json, text) {
+  try {
+    const { lines } = JSON.parse(json);
+    const isRun = (run) =>
+      run !== null &&
+      typeof run === 'object' &&
+      typeof run.text === 'string' &&
+      run.text !== '' &&
+      !/[\r\n]/.test(run.text) &&
+      Object.keys(run).every((key) => key === 'text' || ((key === 'bold' || key === 'italic') && run[key] === true));
+    const valid = Array.isArray(lines) && lines.length > 0 && lines.every((line) => Array.isArray(line) && line.every(isRun));
+    // The text beside them must be the same, or they belong to an older copy.
+    if (valid && lines.map((line) => line.map((run) => run.text).join('')).join('\n') === text) return lines;
+  } catch {
+    // not ours
+  }
+  return null;
+}
+
 export function createEditor(root) {
   let blocks = [{ kind: 'blank', runs: [] }];
   let groups = {};
@@ -120,6 +143,23 @@ export function createEditor(root) {
     );
   }
 
+  /**
+   * Typing Markdown: a "*" just typed that closes "**words**" or "*words*" makes the words
+   * bold or italic. It is a step of its own, so one undo leaves the asterisks as typed.
+   */
+  function typedMarkdown() {
+    const selection = readSelection(root);
+    if (!selection?.collapsed) return;
+    const { block, offset } = selection.start;
+    if (doc.textOf(blocks[block])[offset - 1] !== '*') return;
+    const made = doc.typedEmphasis(blocks, selection.start);
+    if (!made) return;
+    change('emphasis', (draft) => {
+      draft.blocks = made.blocks;
+      draft.selection = { start: made.caret };
+    });
+  }
+
   function remove(range, label = 'delete') {
     return change(
       label,
@@ -191,6 +231,7 @@ export function createEditor(root) {
     if (changed) {
       history.record(before, { coalesceKey: key, meta: { label: key ?? 'edit' } });
       emit('change', { label: key ?? 'edit' });
+      if (key === 'type') typedMarkdown();
     }
   }
 
@@ -260,7 +301,7 @@ export function createEditor(root) {
         return;
       }
       event.preventDefault();
-      if (text) replace(range, text, pasted ? null : 'type');
+      if (text && replace(range, text, pasted ? null : 'type') && !pasted) typedMarkdown();
       return;
     }
 
@@ -292,6 +333,7 @@ export function createEditor(root) {
     if (!selection || selection.collapsed) return;
     event.preventDefault();
     event.clipboardData.setData('text/plain', doc.extractText(blocks, selection.start, selection.end));
+    event.clipboardData.setData(RUNS_TYPE, JSON.stringify({ lines: doc.extractRuns(blocks, selection.start, selection.end) }));
     if (event.type === 'cut') remove(selection, 'cut');
   }
 
@@ -299,7 +341,24 @@ export function createEditor(root) {
     event.preventDefault();
     const selection = readSelection(root);
     const text = event.clipboardData?.getData('text/plain') ?? '';
-    if (selection && text) replace(selection, text, null);
+    if (!selection || !text) return;
+    // From Write On, bold and italic come too. From anywhere else, only the text.
+    const lines = readRuns(event.clipboardData.getData(RUNS_TYPE), text.replace(/\r\n?/g, '\n'));
+    if (!lines) {
+      replace(selection, text, null);
+      return;
+    }
+    change('type', (draft) => {
+      let at = selection.start;
+      if (!selection.collapsed) {
+        const cut = doc.deleteRange(draft.blocks, selection.start, selection.end);
+        draft.blocks = cut.blocks;
+        at = cut.caret;
+      }
+      const placed = doc.insertRuns(draft.blocks, at, lines);
+      draft.blocks = placed.blocks;
+      draft.selection = { start: placed.caret };
+    });
   }
 
   function onDrop(event) {

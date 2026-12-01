@@ -476,7 +476,7 @@ test('every place in a paragraph group is inside it', () => {
 
 // --- bold and italic ---------------------------------------------------------------------------
 
-import { markPlan, setMark, typedEmphasis } from '../../web/src/doc/blocks.js';
+import { markPlan, setMark, typedEmphasis, atMarkedEdge, extractRuns, insertRuns } from '../../web/src/doc/blocks.js';
 
 const P = (...runs) => ({ kind: 'p', runs: runs.map((r) => (typeof r === 'string' ? { text: r } : r)) });
 const caretAt = (block, offset) => ({ start: at(block, offset), end: at(block, offset), collapsed: true });
@@ -519,12 +519,22 @@ test('a group shown with other text takes the marks of its first character', () 
   assert.deepEqual(setGroupText(blocks, 'g1', 'three')[0].runs, [{ text: 'one ' }, { text: 'three', vid: 'g1', bold: true }]);
 });
 
-test('text typed at the end of a bold run, or before one at the start, is bold', () => {
+test('text typed inside a bold run is bold, and at its edge plain, as at a group', () => {
+  const inside = insertText([P({ text: 'big', bold: true }, ' deal')], at(0, 1), 'r');
+  assert.deepEqual(inside.blocks[0].runs, [{ text: 'brig', bold: true }, { text: ' deal' }]);
   const end = insertText([P({ text: 'big', bold: true }, ' deal')], at(0, 3), 'ger');
-  assert.deepEqual(end.blocks[0].runs, [{ text: 'bigger', bold: true }, { text: ' deal' }]);
-  const start = insertText([P({ text: 'big', italic: true })], at(0, 0), 'very ');
-  assert.deepEqual(start.blocks[0].runs, [{ text: 'very big', italic: true }]);
-  assert.deepEqual(marksAt(P({ text: 'big', bold: true }, ' deal'), 3), { bold: true });
+  assert.deepEqual(end.blocks[0].runs, [{ text: 'big', bold: true }, { text: 'ger deal' }]);
+  assert.deepEqual(marksAt(P({ text: 'big', bold: true }, ' deal'), 3), {});
+  assert.equal(atMarkedEdge(P({ text: 'big', italic: true }), 3), true);
+});
+
+test('runs copied from one place and pasted in another keep their bold and italic', () => {
+  const blocks = [P('one ', { text: 'two', bold: true }), P({ text: 'three', italic: true }, ' four')];
+  const lines = extractRuns(blocks, at(0, 2), at(1, 3));
+  assert.deepEqual(lines, [[{ text: 'e ' }, { text: 'two', bold: true }], [{ text: 'thr', italic: true }]]);
+  const pasted = insertRuns([P({ text: 'ab', bold: true })], at(0, 1), lines);
+  assert.deepEqual(pasted.blocks.map((b) => b.runs), [[{ text: 'a', bold: true }, { text: 'e ' }, { text: 'two', bold: true }], [{ text: 'thr', italic: true }, { text: 'b', bold: true }]]);
+  assert.deepEqual(pasted.caret, at(1, 3));
 });
 
 test('typing **word** makes the word bold, and *word* makes it italic', () => {

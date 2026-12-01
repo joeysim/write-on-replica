@@ -31,6 +31,7 @@ function merge(runs) {
  * not pair up stay as text.
  */
 export function readEmphasis(line) {
+  if (!line.includes('*')) return line ? [{ text: line }] : []; // most lines: nothing to read
   const nodes = [];
   let text = '';
   const flush = () => {
@@ -131,6 +132,8 @@ function emit(text, flags, escape) {
 
 /** Runs of text written as a line of Markdown that reads back as the same text. */
 export function writeEmphasis(runs) {
+  // Most lines: no bold, no italic, no asterisk, so nothing to mark or escape.
+  if (!runs.some((run) => run.bold || run.italic || run.text.includes('*'))) return runs.map((run) => run.text).join('');
   const merged = merge(runs);
   const text = merged.map((run) => run.text).join('');
   // One entry for each code unit of the text, as the text is indexed.

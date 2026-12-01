@@ -3,7 +3,7 @@
 //
 // Every shortcut is taken here before the text sees the key, whether or not its command
 // can run, because WebKit binds some of these keys to editing: Ctrl+O opens a line,
-// Ctrl+D deletes forward.
+// Ctrl+D deletes forward, Ctrl+B moves back.
 
 /** `feature`: using it turns the tools on, out of read mode. */
 export const SHORTCUTS = [
@@ -11,6 +11,8 @@ export const SHORTCUTS = [
   { keys: 'Ctrl+Shift+A', command: 'alternatives', label: 'Alternatives for the selection or word', feature: true },
   { keys: 'Ctrl+Shift+G', command: 'ai-alternatives', label: 'AI alternatives for the selection or word', feature: true },
   { keys: 'Ctrl+/', command: 'ghost', label: 'Ghost it, or revive it', feature: true },
+  { keys: 'Ctrl+B', command: 'bold', label: 'Bold, or not', feature: true },
+  { keys: 'Ctrl+I', command: 'italic', label: 'Italic, or not', feature: true },
   { keys: 'Ctrl+Shift+X', command: 'stash', label: 'Stash in Overflow', feature: true },
   { keys: 'Ctrl+Shift+D', command: 'overflow', label: 'Overflow panel', feature: true },
   { keys: 'Ctrl+U', command: 'source', label: 'The piece as Markdown, and its file', feature: true },

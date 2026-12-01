@@ -69,8 +69,8 @@ const replaceBlocks = (blocks, from, count, ...items) => [...blocks.slice(0, fro
 
 /**
  * The marks newly typed text takes at `offset`: those of the run it falls strictly inside,
- * or, on a boundary, only what both neighbors share. So typing at the edge of a group or
- * a ghost run lands outside it.
+ * or, on a boundary, only what both neighbors share. So typing at the edge of a group, a
+ * ghost run or bold or italic text lands outside it, as it does after "**bold**" in Markdown.
  */
 export function marksAt(block, offset) {
   let at = 0;
@@ -86,21 +86,17 @@ export function marksAt(block, offset) {
   const marks = {};
   if (left && right) {
     if (left.vid && left.vid === right.vid) marks.vid = left.vid;
-    if (left.ghost && right.ghost) marks.ghost = true;
+    for (const flag of FLAGS) if (left[flag] && right[flag]) marks[flag] = true;
   }
-  // Bold and italic carry on from the text before, as in other Mac editors.
-  const style = left ?? right;
-  if (style?.bold) marks.bold = true;
-  if (style?.italic) marks.italic = true;
   return marks;
 }
 
-/** True when `offset` is at the edge of a group or ghost run, where typing must be placed by hand. */
+/** True when `offset` is at the edge of a marked run, where typing must be placed by hand. */
 export function atMarkedEdge(block, offset) {
   let at = 0;
   for (const piece of block.runs) {
     const end = at + piece.text.length;
-    if ((offset === at || offset === end) && (piece.vid || piece.ghost)) return true;
+    if ((offset === at || offset === end) && (piece.vid || FLAGS.some((flag) => piece[flag]))) return true;
     at = end;
   }
   return false;
@@ -197,6 +193,35 @@ export function extractText(blocks, start, end) {
     lines.push(text.slice(i === start.block ? start.offset : 0, i === end.block ? end.offset : text.length));
   }
   return lines.join('\n');
+}
+
+/** The text between two positions as runs, one list per block, with bold and italic only. */
+export function extractRuns(blocks, start, end) {
+  const lines = [];
+  for (let i = start.block; i <= end.block; i++) {
+    const [, rest] = splitRuns(blocks[i].runs, i === start.block ? start.offset : 0);
+    const [inside] = splitRuns(rest, (i === end.block ? end.offset : lengthOf(blocks[i])) - (i === start.block ? start.offset : 0));
+    lines.push(mergeRuns(inside.map((piece) => run(piece.text, { bold: piece.bold, italic: piece.italic }))));
+  }
+  return lines;
+}
+
+/** Inserts runs from extractRuns at `pos`, each with its own bold and italic. */
+export function insertRuns(blocks, pos, lines) {
+  const text = lines.map((line) => line.map((piece) => piece.text).join('')).join('\n');
+  const typed = insertText(blocks, pos, text);
+  let made = typed.blocks;
+  lines.forEach((line, k) => {
+    const block = pos.block + k;
+    let offset = k === 0 ? pos.offset : 0;
+    for (const piece of line) {
+      const from = { block, offset };
+      const to = { block, offset: offset + piece.text.length };
+      made = setMark(setMark(made, from, to, 'bold', Boolean(piece.bold)), from, to, 'italic', Boolean(piece.italic));
+      offset = to.offset;
+    }
+  });
+  return { blocks: made, caret: typed.caret };
 }
 
 // --- ghost ----------------------------------------------------------------------------------

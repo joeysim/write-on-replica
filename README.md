@@ -96,6 +96,7 @@ off. Every window after the first starts blank; Help ▸ The Welcome Piece bring
 | Ctrl+Shift+A | Alternatives for the selection, or the word at the caret; with the caret on no word, the word under the pointer |
 | Ctrl+Shift+G | AI alternatives, for the same |
 | Ctrl+/ | Ghost it, or revive it |
+| Ctrl+B, Ctrl+I (or ⌘B, ⌘I) | Bold or italic for the selection, or the word at the caret; again to take it off |
 | Ctrl+Shift+X | Stash the selection (or the paragraph) in Overflow |
 | Ctrl+Shift+D | Overflow panel |
 | Ctrl+Return, in Overflow | Use the selection in the page |
@@ -123,13 +124,20 @@ and Stash.
   While the Lab shows a trim, the Markdown tab and Post to X use the trimmed piece.
 - **Edit ▸ Spelling and Grammar, Substitutions.** Spell checking, autocorrection and smart
   quotes are all off until you turn them on there, whatever the system's settings say.
+- **Bold and italic.** Use Format ▸ Bold and Italic or their shortcuts. You can also type
+  Markdown: `**words**` makes the words bold and `*words*` makes them italic, and the
+  asterisks go. Undo once to get the asterisks back. An asterisk between spaces stays, as
+  in `5 * 3`. Text that you type at the edge of bold or italic text is plain. A copy and
+  paste in Write On keeps bold and italic, and a paste from another app gives plain text.
 
 ### The file
 
 One Markdown file. Any other tool sees ordinary Markdown, as the piece currently reads.
 Overflow follows a `<!-- overflow -->` line, and the alternatives, with which one is
-showing and what is ghosted, are in a `<!-- write_on {…} -->` comment at the end. A piece
-with no alternatives and nothing ghosted is saved as plain Markdown with no comment at all.
+showing and what is ghosted, are in a `<!-- write_on {…} -->` comment at the end. Bold is
+`**bold**` and italic is `*italic*`, and an asterisk that would read as one of those is
+`\*`. A piece with no alternatives and nothing ghosted is saved as plain Markdown with no
+comment at all.
 A file edited elsewhere opens with its text as it now is, and keeps the alternatives whose
 words are still there.
 
