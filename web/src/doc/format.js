@@ -298,7 +298,7 @@ function blockToLine(block, options = {}) {
 
 /**
  * One line per block, with nothing trimmed.
- * @param {{marks?: boolean}} options false for the text as 1.x wrote it: no `*` for bold or
+ * @param {{marks?: boolean}} options false for the text as 1.2.3 and earlier wrote it: no `*` for bold or
  *   italic, and no `\*` for an asterisk
  */
 export function blocksToMarkdown(blocks, { marks = true } = {}) {
@@ -550,7 +550,7 @@ export function parse(fileText) {
     const recorded = htmlToBlocks(meta.html, unread);
     const total = new Set(recorded.flatMap((b) => [b.vid, ...b.runs.map((r) => r.vid)]).filter(Boolean)).size + unread.ids.size;
     // Blank lines at either end do not count: files differ in whether they keep them. A file
-    // that 1.x wrote has no markers or escapes in its Markdown, and its record still holds.
+    // that 1.2.3 and earlier wrote has no markers or escapes in its Markdown, and its record still holds.
     const matches = (marks) => trimBlankLines(blocksToMarkdown(recorded, { marks })) === trimBlankLines(text);
     if (matches(true) || matches(false)) {
       const { kept, dropped } = keepValidGroups(recorded, meta.groups);

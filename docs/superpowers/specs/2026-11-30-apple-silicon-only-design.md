@@ -24,7 +24,8 @@ Apple silicon only. Each build then needs one pass, and the Intel test path goes
 ## Constraints
 
 - The README's Versions rule makes this a major change, because an Intel Mac stops
-  working. The next release is 2.0.0. The Versions text gets "or a kind of Mac" next to
+  working. The next release is 2.0.0. (Changed on 2026-12-01: the user chose 1.3.0, and
+  the Versions text stays as it was.) The Versions text gets "or a kind of Mac" next to
   "a newer macOS".
 - Check for Updates checks only the signature of an update, not its CPU type. An Intel Mac
   that runs 1.2.x installs 2.0.0, and 2.0.0 then does not open. The copies already out

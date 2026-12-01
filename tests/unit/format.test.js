@@ -531,7 +531,7 @@ test('a document with bold text and no alternatives is saved as plain Markdown',
   assert.equal(text, 'A **bold** *move*\n');
 });
 
-test('a 1.x file with literal asterisks and alternatives opens with no note, asterisks and all', () => {
+test('a 1.2.3 file with literal asterisks and alternatives opens with no note, asterisks and all', () => {
   const record = JSON.stringify({ version: 1, html: '<p>*word* <span data-vid="aaaaaa1">here</span></p>', groups: { aaaaaa1: { scope: 'word', variants: ['here', 'there'], active: 0 } } });
   const { state, note } = parse(`*word* here\n\n<!-- write_on ${record} -->\n`);
   assert.equal(note, null);

@@ -38,8 +38,8 @@ Build it yourself, which is the surer way, or download a built copy (below).
 
 - macOS 13 or later is what the app is built for. It has been built and run on macOS 26
   only.
-- A Mac with Apple silicon. From 2.0 the app is built for Apple silicon only, because
-  macOS is ending its support for Intel. For an Intel Mac, use a 1.x release.
+- A Mac with Apple silicon. From 1.3.0 the app is built for Apple silicon only, because
+  macOS is ending its support for Intel. For an Intel Mac, use 1.2.3.
 - To build it: the Xcode Command Line Tools (`xcode-select --install`), with Swift 5.9 or
   later (it has been built with 6.3 only). Xcode itself is not needed.
 - For the tests only: Node. They have been run with Node 26; 22 or later should do, since
@@ -612,7 +612,7 @@ them: major, minor, patch. Write On ▸ About Write On shows it. What each numbe
 - **Major** goes up when something you rely on stops working as it did: a file an earlier
   version saved no longer opens with all that was in it, a setting or a name read from the
   environment (`WRITEON_API_KEY` and the others) goes or changes its meaning, or the app
-  needs a newer macOS, or a kind of Mac, than it did.
+  needs a newer macOS than it did.
 - **Minor** goes up when the app can do something it could not, and all of that still
   holds.
 - **Patch** goes up for a mend that adds nothing and takes nothing away.

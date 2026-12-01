@@ -7,13 +7,13 @@ release that brings it.
 ## Unreleased
 
 - Write On runs on Apple silicon Macs only, because macOS is ending its support for Intel.
-  On an Intel Mac, keep a 1.x release, and do not install this version: Check for Updates
-  in 1.x installs it, and then it does not open.
+  On an Intel Mac, keep 1.2.3, and do not install this version: Check for Updates in 1.2.x
+  installs it, and then it does not open.
 - Bold and italic. Format ▸ Bold and Italic, Ctrl+B and Ctrl+I (or ⌘B and ⌘I) act on the
   selection or the word at the caret. Typing `**words**` or `*words*` does the same. The file
   saves them as Markdown.
-- A plain Markdown file from 1.x with `*word*` or `**word**` in it now opens with the word in
-  italic or bold, without the asterisks. A file with alternatives keeps its asterisks.
+- A plain Markdown file from 1.2.3 or earlier with `*word*` or `**word**` in it now opens
+  with the word in italic or bold, without the asterisks. A file with alternatives keeps its asterisks.
 - The note for 1.1.1 was wrong about the Keychain. After each update, it asks once for your
   password before the new version reads your key, even if you chose Always Allow before.
   The certificate is not from Apple, so the Keychain ties the key to each build.
