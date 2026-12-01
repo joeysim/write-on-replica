@@ -6,6 +6,8 @@ release that brings it.
 
 ## Unreleased
 
+## 1.3.0 (2026-12-01)
+
 - Write On runs on Apple silicon Macs only, because macOS is ending its support for Intel.
   On an Intel Mac, keep 1.2.3, and do not install this version: Check for Updates in 1.2.x
   installs it, and then it does not open.
